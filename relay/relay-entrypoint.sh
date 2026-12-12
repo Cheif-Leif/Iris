@@ -3,7 +3,7 @@
 # containerboot and points it at the exit node.
 #
 # Path of an opted-in device's packet:
-#   device -> RELAY_LAN_IP (ipvlan) -> tailscale0 (NAT) -> EXIT_NODE -> internet
+#   device -> RELAY_LAN_IP (macvlan) -> tailscale0 (NAT) -> EXIT_NODE -> internet
 set -eu
 
 : "${EXIT_NODE:?EXIT_NODE must be set}"
@@ -35,7 +35,7 @@ log "LAN side: $LAN_IF ($RELAY_LAN_IP)   egress: $EGRESS_IF ($RELAY_EGRESS_IP)"
 
 # --- Routing -----------------------------------------------------------------
 # The relay's own traffic (Tailscale control, DERP, WireGuard) must leave via the
-# egress bridge: an ipvlan child can't reach its parent host, so a default route
+# egress bridge: a macvlan child can't reach its parent host, so a default route
 # via the LAN gateway would be a dead end.
 ip route replace default via "$EGRESS_GW" dev "$EGRESS_IF"
 

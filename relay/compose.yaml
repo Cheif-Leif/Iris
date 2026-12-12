@@ -40,6 +40,7 @@ services:
     networks:
       lan:
         ipv4_address: ${RELAY_LAN_IP:-192.168.0.20}
+        mac_address: ${RELAY_LAN_MAC:-02:1a:11:00:00:20}   # fixed, so device ARP caches stay valid
       egress:
         ipv4_address: ${RELAY_EGRESS_IP:-172.30.209.2}
     healthcheck:
@@ -51,14 +52,16 @@ services:
       retries: 3
 
 networks:
-  # The relay's own address on the LAN. ipvlan shares the USB NIC's MAC,
-  # so no promiscuous mode is needed. ipvlan children cannot talk to the host's
-  # own LAN IP, which is why the relay's own traffic uses the egress bridge.
+  # The relay's own address AND MAC on the LAN (macvlan). Its own MAC matters:
+  # devices send their internet-bound frames to the relay's MAC. (ipvlan shares the
+  # host's MAC and demuxes by destination IP, so those frames went to the host.)
+  # macvlan children cannot talk to the host's own LAN IP, which is why the relay's
+  # own traffic uses the egress bridge.
   lan:
-    driver: ipvlan
+    driver: macvlan
     driver_opts:
       parent: ${LAN_IFACE:?run sudo ./up.sh once; it detects LAN_IFACE and saves it to .env}
-      ipvlan_mode: l2
+      macvlan_mode: bridge
     ipam:
       config:
         - subnet: ${LAN_SUBNET:-192.168.0.0/24}

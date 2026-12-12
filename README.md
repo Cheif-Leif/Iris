@@ -8,7 +8,7 @@ Built for older consoles such as the **Wii U**, whose system services only suppo
 device (e.g. Wii U, gateway set to the relay)
    │ LAN
    ▼
-relay/       Tailscale container with its own LAN IP (ipvlan), opt-in per device
+relay/       Tailscale container with its own LAN IP and MAC (macvlan), opt-in per device
    │ WireGuard (Tailscale)
    ▼
 exit-node/   Tailscale exit-node container on another network
@@ -60,4 +60,4 @@ This simulates an allow-listed device, a second LAN device, the tunnel and the l
 
 ## Status
 
-Relay logic tested in simulation; compose files validated. First real deployment pending. Untested so far: ipvlan on USB NICs and the TrueNAS include wrapper on every TrueNAS version.
+Relay logic tested in simulation; compose files validated. First real deployment pending. Untested so far: macvlan on every USB NIC and the TrueNAS include wrapper on every TrueNAS version.

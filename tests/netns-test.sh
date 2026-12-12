@@ -4,8 +4,8 @@
 # and a veth named "tailscale0" stands in for the tunnel.
 #
 # Simulated topology:
-#   wiiu (.21, allow-listed) ─┐
-#   other (.22, not listed)  ─┼─ lan (bridge) ── relay (.20) ── tailscale0 ── inet (1.1.1.1)
+#   wiiu (.21, allow-listed) ─┐                  ┌─ gw (.1, the host) ─ macvlan child ─ relay (.20) ── tailscale0 ── inet (1.1.1.1)
+#   other (.22, not listed)  ─┴─ lan (bridge) ──┘
 #                                                   └── egress ── uplink (9.9.9.9)
 #
 # Usage: sudo tests/netns-test.sh
@@ -13,7 +13,7 @@
 set -u
 [[ $EUID -eq 0 ]] || { echo "run as root"; exit 1; }
 HERE=$(cd "$(dirname "$0")/.." && pwd)
-NS=(relay wiiu other inet uplink lan)
+NS=(relay wiiu other inet uplink lan gw)
 STUB=$(mktemp -d)
 FAILS=0
 
@@ -37,8 +37,15 @@ for n in "${NS[@]}"; do ip netns add "t-$n"; ip -n "t-$n" link set lo up; done
 ip -n t-lan link add br0 type bridge; ip -n t-lan link set br0 up
 ip link add w0 netns t-wiiu type veth peer name wb netns t-lan
 ip link add o0 netns t-other type veth peer name ob netns t-lan
-ip link add lanif netns t-relay type veth peer name lanb netns t-lan
-for i in wb ob lanb; do ip -n t-lan link set "$i" master br0 up; done
+# The gateway host's LAN NIC (like enp0s20u3c2); it forwards too, so a relay that
+# doesn't receive the devices' frames shows up as traffic missing the tunnel.
+ip link add gwlan netns t-gw type veth peer name gb netns t-lan
+for i in wb ob gb; do ip -n t-lan link set "$i" master br0 up; done
+ip -n t-gw addr add 192.168.0.1/24 dev gwlan; ip -n t-gw link set gwlan up
+x gw sysctl -qw net.ipv4.ip_forward=1
+# Relay's LAN side = macvlan child of the gateway NIC, as Docker creates it
+ip -n t-gw link add lanif link gwlan type macvlan mode bridge
+ip -n t-gw link set lanif netns t-relay
 ip -n t-relay addr add 192.168.0.20/24 dev lanif; ip -n t-relay link set lanif up
 ip -n t-wiiu addr add 192.168.0.21/24 dev w0;  ip -n t-wiiu link set w0 up;  ip -n t-wiiu route add default via 192.168.0.20
 ip -n t-other addr add 192.168.0.22/24 dev o0; ip -n t-other link set o0 up; ip -n t-other route add default via 192.168.0.20

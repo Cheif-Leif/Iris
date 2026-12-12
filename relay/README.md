@@ -1,6 +1,6 @@
 # relay/: the LAN side
 
-A Tailscale container that joins the LAN with its own IP (`RELAY_LAN_IP`, default `192.168.0.20`). Allow-listed devices that use it as their gateway have their traffic tunnelled to the exit node.
+A Tailscale container that joins the LAN with its own IP and MAC (`RELAY_LAN_IP` / `RELAY_LAN_MAC`, default `192.168.0.20`), via macvlan. Allow-listed devices that use it as their gateway have their traffic tunnelled to the exit node.
 
 It runs as an ordinary Compose stack. It doesn't modify the host's routing, firewall or existing Docker networks.
 
@@ -81,8 +81,8 @@ Or reboot; the boot service does the same.
 
 `relay-entrypoint.sh` runs before Tailscale's normal `containerboot`:
 
-1. Finds which interface holds `RELAY_LAN_IP` (ipvlan side) and `RELAY_EGRESS_IP` (bridge side).
-2. Sets the default route via the egress bridge. An ipvlan child can't reach its own host, so the LAN side is a dead end for the relay's own traffic.
+1. Finds which interface holds `RELAY_LAN_IP` (macvlan side) and `RELAY_EGRESS_IP` (bridge side).
+2. Sets the default route via the egress bridge. A macvlan child can't reach its own host, so the LAN side is a dead end for the relay's own traffic.
 3. Adds policy rule `pref 5200: to LAN_SUBNET lookup main`, so replies to LAN devices never enter the tunnel. This is ahead of Tailscale's rules (5210-5270).
 4. Firewall (`iptables-nft`; the image's plain `iptables` is legacy):
    - allow-list: anything from `LAN_SUBNET` not in `RELAY_CLIENTS` is dropped

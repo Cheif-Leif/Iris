@@ -40,13 +40,14 @@ else
   printf '\nLAN_IFACE=%s\n' "$IFACE" >> .env
 fi
 
-# Docker fixes an ipvlan network's parent when the network is created. If the
-# adapter's name changed (e.g. moved USB port), recreate the stack's networks.
+# Docker fixes a network's driver and parent when it's created. If the adapter's
+# name changed (e.g. moved USB port) or the driver changed, recreate the networks.
 NET=$(docker compose config --format json 2>/dev/null | python3 -c \
   'import json,sys; print(json.load(sys.stdin)["networks"]["lan"]["name"])' 2>/dev/null || echo relay_lan)
 CURRENT=$(docker network inspect "$NET" --format '{{index .Options "parent"}}' 2>/dev/null || true)
-if [[ -n $CURRENT && $CURRENT != "$IFACE" ]]; then
-  echo "[up] LAN network was on $CURRENT; recreating on $IFACE"
+DRIVER=$(docker network inspect "$NET" --format '{{.Driver}}' 2>/dev/null || true)
+if [[ -n $CURRENT && ( $CURRENT != "$IFACE" || $DRIVER != macvlan ) ]]; then
+  echo "[up] LAN network was $DRIVER on $CURRENT; recreating as macvlan on $IFACE"
   docker compose down
 fi
 
