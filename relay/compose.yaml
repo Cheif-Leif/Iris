@@ -1,0 +1,76 @@
+# Relay half of Iris. Runs on the LAN's Linux gateway (any Docker host on the LAN works).
+# See README.md in this folder. Settings live in .env (copy from .env.example).
+
+services:
+  iris-relay:
+    image: docker.io/tailscale/tailscale:${TS_IMAGE_TAG:-stable}
+    pull_policy: always              # every `docker compose up` checks for a newer image
+    container_name: iris-relay
+    hostname: iris-relay
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/relay/relay-entrypoint.sh"]
+    environment:
+      # Tailscale (read by containerboot inside the image)
+      TS_AUTHKEY: "${TS_AUTHKEY:?set TS_AUTHKEY in relay/.env}"
+      TS_HOSTNAME: "${TS_HOSTNAME:-iris-relay}"
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SOCKET: /tmp/tailscaled.sock
+      TS_USERSPACE: "false"             # kernel mode: needed to route other devices' packets
+      TS_AUTH_ONCE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_DEBUG_FIREWALL_MODE: nftables  # modern kernels may lack legacy iptables
+      # Relay settings (read by relay-entrypoint.sh)
+      EXIT_NODE: "${EXIT_NODE:-iris-exit}"
+      LAN_SUBNET: "${LAN_SUBNET:-192.168.0.0/24}"
+      RELAY_LAN_IP: "${RELAY_LAN_IP:-192.168.0.20}"
+      RELAY_CLIENTS: "${RELAY_CLIENTS:-192.168.0.21}"
+      RELAY_EGRESS_IP: "${RELAY_EGRESS_IP:-172.30.209.2}"
+      EGRESS_GW: "${EGRESS_GATEWAY:-172.30.209.1}"
+    volumes:
+      - ./relay-entrypoint.sh:/relay/relay-entrypoint.sh:ro
+      - relay-state:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      net.ipv4.ip_forward: "1"
+    networks:
+      lan:
+        ipv4_address: ${RELAY_LAN_IP:-192.168.0.20}
+      egress:
+        ipv4_address: ${RELAY_EGRESS_IP:-172.30.209.2}
+    healthcheck:
+      # Healthy only when the exit node is selected and online.
+      test: ["CMD-SHELL", "tailscale --socket=/tmp/tailscaled.sock status --json | grep -A4 '\"ExitNodeStatus\"' | grep -q '\"Online\": true'"]
+      interval: 60s
+      timeout: 10s
+      start_period: 90s
+      retries: 3
+
+networks:
+  # The relay's own address on the LAN. ipvlan shares the USB NIC's MAC,
+  # so no promiscuous mode is needed. ipvlan children cannot talk to the host's
+  # own LAN IP, which is why the relay's own traffic uses the egress bridge.
+  lan:
+    driver: ipvlan
+    driver_opts:
+      parent: ${LAN_IFACE:?set LAN_IFACE in relay/.env}
+      ipvlan_mode: l2
+    ipam:
+      config:
+        - subnet: ${LAN_SUBNET:-192.168.0.0/24}
+          gateway: ${LAN_GATEWAY:-192.168.0.1}
+
+  # Small private bridge for the relay's own Tailscale control/WireGuard traffic,
+  # which leaves through the host's normal NAT like any other container.
+  egress:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${EGRESS_SUBNET:-172.30.209.0/29}
+          gateway: ${EGRESS_GATEWAY:-172.30.209.1}
+
+volumes:
+  relay-state:

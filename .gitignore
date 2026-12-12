@@ -1,0 +1,8 @@
+# Secrets and runtime state never go in git
+.env
+**/state/
+wiiu-capture-*/
+*.pcap
+
+# Site-specific notes stay out of the public repo
+*private*

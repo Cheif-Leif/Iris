@@ -1,0 +1,30 @@
+# Exit-node half of Iris: a Tailscale exit node on a different network.
+# The relay sends opted-in devices' traffic here. Settings live in .env (copy from .env.example).
+
+services:
+  iris-exit:
+    image: docker.io/tailscale/tailscale:${TS_IMAGE_TAG:-stable}
+    pull_policy: always              # every start via compose / TrueNAS checks for a newer image
+    container_name: iris-exit
+    hostname: iris-exit
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: "${TS_AUTHKEY:?set TS_AUTHKEY in exit-node/.env}"
+      TS_HOSTNAME: "${TS_HOSTNAME:-iris-exit}"   # must match EXIT_NODE in relay/.env
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "false"
+      TS_AUTH_ONCE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_EXTRA_ARGS: "--advertise-exit-node"
+      # Optional fixed WireGuard port, e.g. "--port=41641" (see README, direct connections).
+      TS_TAILSCALED_EXTRA_ARGS: "${TS_TAILSCALED_EXTRA_ARGS:-}"
+    volumes:
+      # Relative paths resolve next to this file, also when TrueNAS includes it.
+      - ${STATE_DIR:-./state}:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    sysctls:
+      net.ipv4.ip_forward: "1"

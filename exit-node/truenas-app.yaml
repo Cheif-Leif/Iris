@@ -1,0 +1,8 @@
+# TrueNAS SCALE: Apps > Discover Apps > (three dots) > Install via YAML. App name: iris-exit
+# Points TrueNAS at the compose file in your git clone, so `git pull` + restarting
+# the app picks up changes. Replace /mnt/POOL/apps/iris with where you cloned the repo.
+include:
+  - path: /mnt/POOL/apps/iris/exit-node/compose.yaml
+    env_file: /mnt/POOL/apps/iris/exit-node/.env
+# TrueNAS 25.10+ requires a services key in custom app YAML; empty is fine.
+services: {}

@@ -1,0 +1,14 @@
+# OPTIONAL, for gateways running dnsmasq: lets a device stay on automatic (DHCP)
+# network settings instead of manual ones. dnsmasq hands this one device a fixed
+# IP and the relay as its router.
+#
+# Install:
+#   1. Put the device's MAC and your addresses below.
+#   2. sudo cp dnsmasq-iris.conf.example /etc/dnsmasq.d/iris.conf
+#   3. sudo systemctl restart dnsmasq, then reconnect the device.
+# Undo: delete the file and restart dnsmasq.
+#
+# Note: if the relay is down, the device has no internet (the relay fails closed).
+
+dhcp-host=XX:XX:XX:XX:XX:XX,set:iris,192.168.0.21
+dhcp-option=tag:iris,option:router,192.168.0.20

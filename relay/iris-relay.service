@@ -1,0 +1,25 @@
+# Boot-time updater for the Iris relay: pull the latest repo + image, then (re)start.
+# Docker's own restart policy brings the container back after a reboot but never
+# pulls; this unit adds the "fresh image on every start" behaviour.
+#
+# Install (paths assume the repo is cloned to /opt/iris):
+#   sudo cp /opt/iris/relay/iris-relay.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now iris-relay
+
+[Unit]
+Description=Iris relay (git pull, image pull, start)
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/iris/relay
+# Leading "-": a failed pull (e.g. offline) doesn't stop the relay from starting.
+ExecStartPre=-/usr/bin/git -C /opt/iris pull --ff-only
+ExecStart=/usr/bin/docker compose up -d --pull always --remove-orphans
+ExecStop=/usr/bin/docker compose down
+
+[Install]
+WantedBy=multi-user.target
