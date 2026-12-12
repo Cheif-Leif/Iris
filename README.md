@@ -36,7 +36,7 @@ internet
 
 | Path | What |
 |---|---|
-| `relay/` | `compose.yaml`, `relay-entrypoint.sh`, `.env.example`, `iris-relay.service` (boot updater), optional dnsmasq snippet |
+| `relay/` | `up.sh` (detects LAN interface, starts stack), `compose.yaml`, `relay-entrypoint.sh`, `.env.example`, `iris-relay.service` (boot), dnsmasq reservation example |
 | `exit-node/` | `compose.yaml`, `.env.example`, `truenas-app.yaml` (TrueNAS include wrapper) |
 | `tools/wiiu-capture.sh` | Packet capture on a Linux gateway with per-connection TLS verdicts |
 | `tests/netns-test.sh` | Functional test of the relay logic in network namespaces (no Docker or Tailscale needed) |

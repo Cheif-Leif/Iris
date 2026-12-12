@@ -45,10 +45,13 @@ while ip rule del pref 5200 2>/dev/null; do :; done
 ip rule add pref 5200 to "$LAN_SUBNET" lookup main
 
 # --- Firewall ----------------------------------------------------------------
-# Only allow-listed devices may use the relay (it spends a member's home bandwidth).
+# Only allow-listed devices (by IP/CIDR or MAC) may use the relay.
 $IPT -t mangle -N RELAY_CLIENTS 2>/dev/null || $IPT -t mangle -F RELAY_CLIENTS
 for client in $RELAY_CLIENTS; do
-  $IPT -t mangle -A RELAY_CLIENTS -s "$client" -j RETURN
+  case "$client" in
+    *:*:*:*:*:*) $IPT -t mangle -A RELAY_CLIENTS -m mac --mac-source "$client" -j RETURN ;;  # MAC
+    *)           $IPT -t mangle -A RELAY_CLIENTS -s "$client" -j RETURN ;;                     # IP/CIDR
+  esac
 done
 $IPT -t mangle -A RELAY_CLIENTS -j DROP
 # Matched on source subnet rather than interface, so it holds however a LAN packet arrives.

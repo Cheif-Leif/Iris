@@ -1,14 +1,22 @@
-# OPTIONAL, for gateways running dnsmasq: lets a device stay on automatic (DHCP)
-# network settings instead of manual ones. dnsmasq hands this one device a fixed
-# IP and the relay as its router.
+# OPTIONAL, for gateways running dnsmasq: the device stays on automatic (DHCP)
+# settings. dnsmasq gives this one device (matched by MAC) a fixed IP and the relay
+# as its router; every other device keeps the normal gateway.
+#
+# Use your own file in /etc/dnsmasq.d/ rather than editing a generated one, so
+# re-running other setup scripts doesn't wipe it. dnsmasq must load that folder
+# (conf-dir=/etc/dnsmasq.d/,*.conf in /etc/dnsmasq.conf).
 #
 # Install:
-#   1. Put the device's MAC and your addresses below.
-#   2. sudo cp dnsmasq-iris.conf.example /etc/dnsmasq.d/iris.conf
-#   3. sudo systemctl restart dnsmasq, then reconnect the device.
+#   1. Put the device's MAC (Wii U: System Settings > Internet > View MAC Address)
+#      and your addresses below. The IP must be outside the DHCP pool.
+#   2. sudo cp dnsmasq-iris.conf.example /etc/dnsmasq.d/iris.conf && sudo nano /etc/dnsmasq.d/iris.conf
+#   3. sudo dnsmasq --test && sudo systemctl restart dnsmasq
+#   4. Device: automatic IP/DNS, then reconnect (connection test) or reboot it.
 # Undo: delete the file and restart dnsmasq.
 #
-# Note: if the relay is down, the device has no internet (the relay fails closed).
+# If the relay is down, this device has no internet (the relay fails closed).
 
-dhcp-host=XX:XX:XX:XX:XX:XX,set:iris,192.168.0.21
+# MAC, tag, fixed IP, hostname, lease
+dhcp-host=XX:XX:XX:XX:XX:XX,set:iris,192.168.0.21,wiiu,infinite
+# Tagged devices get the relay as their default gateway
 dhcp-option=tag:iris,option:router,192.168.0.20

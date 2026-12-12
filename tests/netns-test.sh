@@ -94,5 +94,15 @@ check "re-run adds no duplicate rules"                    yes sh -c "e() { ip ne
   [ \$(e iptables-nft -t nat -S | grep -c MASQUERADE) -eq 1 ] && [ \$(e iptables-nft -t mangle -S FORWARD | grep -c TCPMSS) -eq 2 ] && \
   [ \$(e iptables-nft -S FORWARD | grep -c DROP) -eq 1 ] && [ \$(ip -n t-relay rule | grep -c '^5200') -eq 1 ]"
 
+# MAC allow-list: switch the allow-list to the *other* device's MAC (and not the Wii U's IP)
+ip -n t-relay route replace default dev tailscale0 table 52   # tunnel back up
+OTHER_MAC=$(ip -n t-other -br link show o0 | awk '{print $3}')
+pkill -f "$STUB/containerboot"; sleep 0.5
+timeout 5 bash -c "$(declare -f x run_entrypoint); STUB=$STUB HERE=$HERE; \
+  run_entrypoint() { x relay env PATH=\"$STUB:\$PATH\" CONTAINERBOOT=\"$STUB/containerboot\" EXIT_NODE=test-exit LAN_SUBNET=192.168.0.0/24 \
+  RELAY_LAN_IP=192.168.0.20 RELAY_CLIENTS=$OTHER_MAC RELAY_EGRESS_IP=172.30.209.2 EGRESS_GW=172.30.209.1 sh \"$HERE/relay/relay-entrypoint.sh\"; }; run_entrypoint" >/dev/null 2>&1
+check "MAC allow-list: listed device ($OTHER_MAC) allowed"  yes x other ping -c2 -W1 1.1.1.1
+check "MAC allow-list: unlisted Wii U now dropped"           no  x wiiu ping -c2 -W1 1.1.1.1
+
 echo; [[ $FAILS -eq 0 ]] && echo "ALL TESTS PASSED" || echo "$FAILS TEST(S) FAILED"
 exit "$FAILS"

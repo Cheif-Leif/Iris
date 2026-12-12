@@ -13,12 +13,12 @@ Prerequisites: [tailnet setup](../docs/tailnet-setup.md) done, and the [exit nod
 sudo git clone https://github.com/<you>/Iris.git /opt/iris
 cd /opt/iris/relay
 
-# 2. Settings: auth key, LAN_IFACE (`ip -br addr`), addresses, allow-list
+# 2. Settings: auth key, addresses, allow-list (leave LAN_IFACE blank)
 sudo cp .env.example .env
 sudo nano .env
 
-# 3. Start
-sudo docker compose up -d
+# 3. Start: up.sh finds the LAN interface (the one holding LAN_GATEWAY), saves it, starts the stack
+sudo ./up.sh
 sudo docker logs -f iris-relay       # wait for: [relay] relay up: ...
 
 # 4. Pull + restart on every boot
@@ -28,7 +28,7 @@ sudo systemctl daemon-reload && sudo systemctl enable --now iris-relay
 
 ### Why the boot service
 
-`pull_policy: always` makes **every `docker compose up`** check for a newer Tailscale image. Docker's `restart: unless-stopped` also brings the container back after a reboot, but that path **never pulls**. The service runs `git pull`, then `docker compose up -d --pull always` at boot.
+Docker's `restart: unless-stopped` brings the container back after a reboot, but never pulls and never re-checks the LAN interface. The service runs `up.sh --pull` at boot: `git pull`, re-detect the interface (e.g. if the USB adapter moved ports), pull the newest image, start.
 
 ## Opt a device in
 
@@ -42,11 +42,13 @@ sudo systemctl daemon-reload && sudo systemctl enable --now iris-relay
 | DNS | `1.1.1.1` / `8.8.8.8` |
 | MTU (optional) | `1280` |
 
-**Or keep the device on automatic settings**, if the gateway runs dnsmasq: see `dnsmasq-iris.conf.example`.
+**Or keep the device on automatic settings** (recommended when the gateway runs dnsmasq): a DHCP reservation gives it a fixed IP and the relay as its gateway. See `dnsmasq-iris.conf.example`.
+
+`RELAY_CLIENTS` accepts IPs/CIDRs **and MAC addresses**. Listing the MAC keeps the allow-list valid even if the device's IP changes.
 
 **Undo:** set the device back to automatic, or remove the dnsmasq file.
 
-To add a device: give it a static IP, point its gateway at the relay, add the IP to `RELAY_CLIENTS`, then run `sudo docker compose up -d`.
+To add a device: give it a fixed IP and the relay as gateway (reservation or manual), add its IP or MAC to `RELAY_CLIENTS`, then run `sudo ./up.sh`.
 
 ## Verify
 
@@ -60,7 +62,7 @@ sudo ../tools/wiiu-capture.sh <lan-iface> <device-ip>             # sign in on t
 ## Updating
 
 ```bash
-cd /opt/iris && sudo git pull && cd relay && sudo docker compose up -d
+sudo /opt/iris/relay/up.sh --pull
 ```
 
 Or reboot; the boot service does the same.
@@ -71,7 +73,7 @@ Or reboot; the boot service does the same.
 |---|---|
 | Logs stop at "waiting for Tailscale to log in" | Auth key wrong, already used, or its tag isn't in `tagOwners` |
 | "exit node 'iris-exit' not usable yet" repeats | Exit node down or not approved; policy missing `autogroup:internet` for `tag:iris-relay` |
-| Compose error about ipvlan / parent | `LAN_IFACE` wrong (USB NICs can be renamed). Check `ip -br link` |
+| `up.sh`: "no interface holds 192.168.0.1" | The LAN interface is down or `LAN_GATEWAY` is wrong. Check `ip -br addr` |
 | Device has no internet at all | IP not in `RELAY_CLIENTS`, wrong gateway, or tunnel down (fails closed) |
 | Works but sluggish | Probably relayed via DERP. See [tailnet-setup.md](../docs/tailnet-setup.md#direct-vs-relayed-connections) |
 

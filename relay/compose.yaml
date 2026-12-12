@@ -36,6 +36,7 @@ services:
       - NET_RAW
     sysctls:
       net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.src_valid_mark: "1"   # Tailscale rp_filter workaround
     networks:
       lan:
         ipv4_address: ${RELAY_LAN_IP:-192.168.0.20}
@@ -56,7 +57,7 @@ networks:
   lan:
     driver: ipvlan
     driver_opts:
-      parent: ${LAN_IFACE:?set LAN_IFACE in relay/.env}
+      parent: ${LAN_IFACE:?run sudo ./up.sh once; it detects LAN_IFACE and saves it to .env}
       ipvlan_mode: l2
     ipam:
       config:

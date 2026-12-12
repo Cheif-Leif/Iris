@@ -16,9 +16,8 @@ Requires=docker.service
 Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/iris/relay
-# Leading "-": a failed pull (e.g. offline) doesn't stop the relay from starting.
-ExecStartPre=-/usr/bin/git -C /opt/iris pull --ff-only
-ExecStart=/usr/bin/docker compose up -d --pull always --remove-orphans
+# up.sh: git pull (failure is non-fatal), detect the LAN interface, pull image, start.
+ExecStart=/opt/iris/relay/up.sh --pull
 ExecStop=/usr/bin/docker compose down
 
 [Install]
